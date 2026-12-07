@@ -1,14 +1,8 @@
 name: Release
-
-# Build prom_health_check for amd64 and arm64 and attach the binaries to the
-# GitHub release for the pushed tag. Consumers (for example the events_service
-# Dockerfile) download the asset that matches the image architecture, so the
-# probe binary runs on both x86-64 and Graviton nodes.
 on:
   push:
     tags:
       - '*'
-
 env:
   CARGO_TERM_COLOR: always
 
@@ -16,8 +10,8 @@ jobs:
   release:
     runs-on: ubuntu-latest
     permissions:
-      # action-gh-release creates the release and uploads assets, which needs
-      # write access to repository contents.
+      # The gh CLI creates the release and uploads assets, which needs write
+      # access to repository contents.
       contents: write
     steps:
       - uses: actions/checkout@v7
@@ -60,10 +54,15 @@ jobs:
           cp prom_health_check_arm64 prom_health_check_stripped_arm64
 
       - name: Publish release with binaries
-        uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            prom_health_check_amd64
-            prom_health_check_arm64
-            prom_health_check_stripped_amd64
-            prom_health_check_stripped_arm64
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          tag="${GITHUB_REF_NAME}"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "$tag" --generate-notes
+          gh release upload "$tag" \
+            prom_health_check_amd64 \
+            prom_health_check_arm64 \
+            prom_health_check_stripped_amd64 \
+            prom_health_check_stripped_arm64 \
+            --clobber
