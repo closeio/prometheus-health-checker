@@ -32,7 +32,7 @@ fn label(input: &str) -> nom::IResult<&str, Vec<(&str, &str)>> {
     separated_list0(tag(","), separated_pair(identifier, tag("="), label_value))(input)
 }
 
-pub fn parse_prometheus_sample(input: &str) -> nom::IResult<&str, PrometheusSample> {
+pub fn parse_prometheus_sample(input: &str) -> nom::IResult<&str, PrometheusSample<'_>> {
     map(
         all_consuming(tuple((
             identifier,
