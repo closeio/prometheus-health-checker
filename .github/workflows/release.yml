@@ -20,7 +20,7 @@ jobs:
       # write access to repository contents.
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install aarch64 cross linker
         # Pure-Rust crate (no C or TLS deps), so the arm64 build needs only the
@@ -60,7 +60,7 @@ jobs:
           cp prom_health_check_arm64 prom_health_check_stripped_arm64
 
       - name: Publish release with binaries
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: |
             prom_health_check_amd64
