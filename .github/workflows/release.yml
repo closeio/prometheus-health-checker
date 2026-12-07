@@ -1,0 +1,69 @@
+name: Release
+
+# Build prom_health_check for amd64 and arm64 and attach the binaries to the
+# GitHub release for the pushed tag. Consumers (for example the events_service
+# Dockerfile) download the asset that matches the image architecture, so the
+# probe binary runs on both x86-64 and Graviton nodes.
+on:
+  push:
+    tags:
+      - '*'
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      # action-gh-release creates the release and uploads assets, which needs
+      # write access to repository contents.
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install aarch64 cross linker
+        # Pure-Rust crate (no C or TLS deps), so the arm64 build needs only the
+        # GNU cross linker, not a full sysroot.
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+
+      - name: Add Rust targets
+        run: rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+
+      - name: Test
+        # Runs on the native amd64 runner. The arm64 build is cross-compiled, so
+        # its binary cannot be executed here.
+        run: cargo test --release
+
+      - name: Build both architectures
+        env:
+          # Link the arm64 build with the aarch64 cross compiler. The amd64 build
+          # uses the default linker.
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+        run: |
+          cargo build --release --target x86_64-unknown-linux-gnu
+          cargo build --release --target aarch64-unknown-linux-gnu
+
+      - name: Package release assets
+        run: |
+          set -eu
+          # The release profile strips symbols (Cargo.toml strip = true), so the
+          # built binaries are already stripped. Name assets after Docker's
+          # TARGETARCH values (amd64, arm64) so a Dockerfile can fetch
+          # "prom_health_check_stripped_${TARGETARCH}". The "stripped" copies keep
+          # the 0.1.0 asset name the consumers already use.
+          cp target/x86_64-unknown-linux-gnu/release/prom_health_check prom_health_check_amd64
+          cp target/aarch64-unknown-linux-gnu/release/prom_health_check prom_health_check_arm64
+          cp prom_health_check_amd64 prom_health_check_stripped_amd64
+          cp prom_health_check_arm64 prom_health_check_stripped_arm64
+
+      - name: Publish release with binaries
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            prom_health_check_amd64
+            prom_health_check_arm64
+            prom_health_check_stripped_amd64
+            prom_health_check_stripped_arm64
