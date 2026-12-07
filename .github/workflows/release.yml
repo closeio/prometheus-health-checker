@@ -49,16 +49,15 @@ jobs:
       - name: Package release assets
         run: |
           set -eu
-          # Name assets after Docker's TARGETARCH values (amd64, arm64) so a
-          # Dockerfile can fetch "prom_health_check_stripped_${TARGETARCH}".
+          # The release profile strips symbols (Cargo.toml strip = true), so the
+          # built binaries are already stripped. Name assets after Docker's
+          # TARGETARCH values (amd64, arm64) so a Dockerfile can fetch
+          # "prom_health_check_stripped_${TARGETARCH}". The "stripped" copies keep
+          # the 0.1.0 asset name the consumers already use.
           cp target/x86_64-unknown-linux-gnu/release/prom_health_check prom_health_check_amd64
           cp target/aarch64-unknown-linux-gnu/release/prom_health_check prom_health_check_arm64
           cp prom_health_check_amd64 prom_health_check_stripped_amd64
           cp prom_health_check_arm64 prom_health_check_stripped_arm64
-          # Strip symbols with the arch-matching tool, matching the 0.1.0
-          # "stripped" asset the consumers already use.
-          strip prom_health_check_stripped_amd64
-          aarch64-linux-gnu-strip prom_health_check_stripped_arm64
 
       - name: Publish release with binaries
         uses: softprops/action-gh-release@v2

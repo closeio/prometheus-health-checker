@@ -13,3 +13,6 @@ clap = { version = "2"}
 
 [profile.release]
 lto = true
+# Strip symbols at build time, so the release binary is small and the build
+# needs no separate strip step. Cargo strips with the right tool per target.
+strip = true
